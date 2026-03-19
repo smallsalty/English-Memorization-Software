@@ -13,10 +13,15 @@ function createWordProgress(wordId: string): WordProgress {
   };
 }
 
-export function createLearningGroup(wordIds: string[], groupIndex: number): LearningGroupState {
-  const groupWordIds = wordIds.slice(0, DEFAULT_GROUP_SIZE);
-  const activeWordIds = groupWordIds.slice(0, DEFAULT_ACTIVE_POOL_SIZE);
-  const pendingWordIds = groupWordIds.slice(DEFAULT_ACTIVE_POOL_SIZE);
+export function createLearningGroup(
+  wordIds: string[],
+  groupIndex: number,
+  groupSize = DEFAULT_GROUP_SIZE,
+): LearningGroupState {
+  const groupWordIds = wordIds.slice(0, groupSize);
+  const activeLimit = Math.min(DEFAULT_ACTIVE_POOL_SIZE, groupWordIds.length);
+  const activeWordIds = groupWordIds.slice(0, activeLimit);
+  const pendingWordIds = groupWordIds.slice(activeLimit);
 
   const progressMap = groupWordIds.reduce<Record<string, WordProgress>>((acc, wordId) => {
     acc[wordId] = createWordProgress(wordId);
@@ -31,62 +36,50 @@ export function createLearningGroup(wordIds: string[], groupIndex: number): Lear
     masteredWordIds: [],
     progressMap,
     stepCounter: 0,
+    rotationCursor: 0,
   };
 }
 
-interface SchedulableWord {
-  id: string;
-  progress: WordProgress;
-  score: number;
-}
-
-function computeScheduleScore(
-  progress: WordProgress,
-  stepCounter: number,
-  candidateWordId: string,
-  lastWordId?: string,
-): number {
-  // Lower round has much higher priority than higher rounds.
-  const roundPenalty = (progress.round - 1) * 100;
-  const recencyGap = progress.lastSeenStep < 0 ? 999 : stepCounter - progress.lastSeenStep;
-  const recencyPenalty = Math.max(0, 12 - recencyGap);
-  const failBoost = progress.lastResult === "fail" ? -6 : 0;
-  const exposurePenalty = progress.shownCount * 0.25;
-  const repeatPenalty = lastWordId && candidateWordId === lastWordId ? 999 : 0;
-
-  return roundPenalty + recencyPenalty + exposurePenalty + repeatPenalty + failBoost;
-}
-
 export function pickNextWordId(group: LearningGroupState): string | undefined {
-  const candidates: SchedulableWord[] = group.activeWordIds
-    .map((wordId) => {
-      const progress = group.progressMap[wordId];
-      return {
-        id: wordId,
-        progress,
-        score: computeScheduleScore(progress, group.stepCounter, wordId, group.lastWordId),
-      };
-    })
-    .filter((item) => !item.progress.mastered);
+  if (!group.activeWordIds.length) return undefined;
+  for (let i = 0; i < group.activeWordIds.length; i += 1) {
+    const index = (group.rotationCursor + i) % group.activeWordIds.length;
+    const wordId = group.activeWordIds[index];
+    const progress = group.progressMap[wordId];
+    if (progress && !progress.mastered) {
+      return wordId;
+    }
+  }
+  return undefined;
+}
 
-  if (!candidates.length) {
-    return undefined;
+function applyAnswerToRound(progress: WordProgress, passed: boolean): WordProgress {
+  if (passed) {
+    if (progress.round === LearningRound.Round1) {
+      return { ...progress, round: LearningRound.Round2, lastResult: "pass" };
+    }
+    if (progress.round === LearningRound.Round2) {
+      return { ...progress, round: LearningRound.Round3, lastResult: "pass" };
+    }
+    return { ...progress, mastered: true, lastResult: "pass" };
   }
 
-  candidates.sort((a, b) => a.score - b.score);
-  return candidates[0]?.id;
+  if (progress.round === LearningRound.Round1) {
+    return { ...progress, round: LearningRound.Round1, lastResult: "fail" };
+  }
+  // Round2 / Round3 fail should reset to Round1.
+  return { ...progress, round: LearningRound.Round1, lastResult: "fail" };
 }
 
 function refillActivePool(group: LearningGroupState): LearningGroupState {
   if (group.activeWordIds.length >= DEFAULT_ACTIVE_POOL_SIZE || group.pendingWordIds.length === 0) {
     return group;
   }
-
-  const nextId = group.pendingWordIds[0];
+  const [nextWord, ...restPending] = group.pendingWordIds;
   return {
     ...group,
-    activeWordIds: [...group.activeWordIds, nextId],
-    pendingWordIds: group.pendingWordIds.slice(1),
+    activeWordIds: [...group.activeWordIds, nextWord],
+    pendingWordIds: restPending,
   };
 }
 
@@ -96,52 +89,43 @@ export function updateProgressAfterAnswer(
   passed: boolean,
 ): LearningGroupState {
   const target = group.progressMap[wordId];
-  if (!target) {
-    return group;
-  }
+  if (!target) return group;
 
-  const nextProgress: WordProgress = {
-    ...target,
-    shownCount: target.shownCount + 1,
-    lastSeenStep: group.stepCounter,
-  };
+  const answeredIndex = group.activeWordIds.indexOf(wordId);
+  const baseCursor =
+    answeredIndex >= 0 ? answeredIndex + 1 : Math.min(group.rotationCursor + 1, group.activeWordIds.length);
 
-  if (passed) {
-    if (target.round === LearningRound.Round1) {
-      nextProgress.round = LearningRound.Round2;
-      nextProgress.lastResult = "pass";
-    } else if (target.round === LearningRound.Round2) {
-      nextProgress.round = LearningRound.Round3;
-      nextProgress.lastResult = "pass";
-    } else {
-      nextProgress.mastered = true;
-      nextProgress.lastResult = "pass";
-    }
-  } else {
-    nextProgress.lastResult = "fail";
-  }
+  const updatedTarget = applyAnswerToRound(
+    {
+      ...target,
+      shownCount: target.shownCount + 1,
+      lastSeenStep: group.stepCounter,
+    },
+    passed,
+  );
 
-  const nextGroup: LearningGroupState = {
+  let nextGroup: LearningGroupState = {
     ...group,
     stepCounter: group.stepCounter + 1,
     lastWordId: wordId,
     progressMap: {
       ...group.progressMap,
-      [wordId]: nextProgress,
+      [wordId]: updatedTarget,
     },
   };
 
-  if (!nextProgress.mastered) {
-    return nextGroup;
+  if (updatedTarget.mastered) {
+    nextGroup = refillActivePool({
+      ...nextGroup,
+      activeWordIds: nextGroup.activeWordIds.filter((id) => id !== wordId),
+      masteredWordIds: [...nextGroup.masteredWordIds, wordId],
+    });
   }
 
-  const activeWordIds = nextGroup.activeWordIds.filter((id) => id !== wordId);
-  const masteredWordIds = [...nextGroup.masteredWordIds, wordId];
-  return refillActivePool({
-    ...nextGroup,
-    activeWordIds,
-    masteredWordIds,
-  });
+  const activeLen = nextGroup.activeWordIds.length;
+  nextGroup.rotationCursor = activeLen ? baseCursor % activeLen : 0;
+
+  return nextGroup;
 }
 
 export function isLearningGroupFinished(group: LearningGroupState): boolean {

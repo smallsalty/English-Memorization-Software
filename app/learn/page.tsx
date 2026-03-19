@@ -17,6 +17,8 @@ export default function LearnPage() {
   const [revealed, setRevealed] = useState(false);
   const [selectedOption, setSelectedOption] = useState<ChoiceOption | undefined>(undefined);
   const [locked, setLocked] = useState(false);
+  const [pendingNext, setPendingNext] = useState(false);
+  const [lastAnswerCorrect, setLastAnswerCorrect] = useState<boolean | undefined>(undefined);
 
   const {
     selectedBookId,
@@ -63,6 +65,8 @@ export default function LearnPage() {
     setRevealed(false);
     setSelectedOption(undefined);
     setLocked(false);
+    setPendingNext(false);
+    setLastAnswerCorrect(undefined);
   }, [currentWord?.id, currentRound]);
 
   if (!currentWord || !currentRound || !currentGroup) {
@@ -80,14 +84,21 @@ export default function LearnPage() {
   const round2Prompt = buildRound2Prompt(currentWord);
 
   const revealAndSubmit = (passed: boolean, option?: ChoiceOption) => {
+    if (pendingNext || locked) return;
     setLocked(true);
     setRevealed(true);
     if (option) setSelectedOption(option);
+    setLastAnswerCorrect(passed);
     pronunciationService.speak(currentWord.word);
-    window.setTimeout(() => {
-      submitLearningAnswer(passed);
-      setLocked(false);
-    }, 900);
+    if (passed) {
+      window.setTimeout(() => {
+        submitLearningAnswer(true);
+        setLocked(false);
+      }, 450);
+      return;
+    }
+    setPendingNext(true);
+    setLocked(false);
   };
 
   return (
@@ -129,7 +140,7 @@ export default function LearnPage() {
                   key={option.wordId}
                   type="button"
                   disabled={locked || revealed}
-                  className={`rounded-lg border px-4 py-3 text-left text-sm transition ${
+                  className={`flex items-center rounded-lg border px-4 py-3 text-left text-sm transition ${
                     revealed && isCorrect
                       ? "border-success bg-green-50 text-success"
                       : revealed && isSelected
@@ -138,7 +149,10 @@ export default function LearnPage() {
                   }`}
                   onClick={() => revealAndSubmit(isCorrect, option)}
                 >
-                  {option.text}
+                  <span className="mr-3 inline-block min-w-24 font-semibold text-slate-700">
+                    [{option.leadWord}]
+                  </span>
+                  <span>{option.text}</span>
                 </button>
               );
             })}
@@ -157,13 +171,22 @@ export default function LearnPage() {
                     : "弱提示（仅音标）"}
               </p>
               <p className="mt-2 text-base text-slate-900">{round2Prompt.en}</p>
-              {round2Prompt.zh ? <p className="mt-1 text-sm text-muted">{round2Prompt.zh}</p> : null}
             </div>
             <div className="mt-4 flex gap-3">
-              <button type="button" className="btn-primary" disabled={locked} onClick={() => revealAndSubmit(true)}>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={locked || revealed || pendingNext}
+                onClick={() => revealAndSubmit(true)}
+              >
                 认识
               </button>
-              <button type="button" className="btn-secondary" disabled={locked} onClick={() => revealAndSubmit(false)}>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={locked || revealed || pendingNext}
+                onClick={() => revealAndSubmit(false)}
+              >
                 不认识
               </button>
             </div>
@@ -173,10 +196,20 @@ export default function LearnPage() {
         {currentRound === LearningRound.Round3 ? (
           <div>
             <div className="flex gap-3">
-              <button type="button" className="btn-primary" disabled={locked} onClick={() => revealAndSubmit(true)}>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={locked || revealed || pendingNext}
+                onClick={() => revealAndSubmit(true)}
+              >
                 认识
               </button>
-              <button type="button" className="btn-secondary" disabled={locked} onClick={() => revealAndSubmit(false)}>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={locked || revealed || pendingNext}
+                onClick={() => revealAndSubmit(false)}
+              >
                 不认识
               </button>
             </div>
@@ -184,6 +217,21 @@ export default function LearnPage() {
         ) : null}
 
         {revealed ? <WordReveal word={currentWord} /> : null}
+
+        {pendingNext && lastAnswerCorrect === false ? (
+          <div className="mt-4">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setPendingNext(false);
+                submitLearningAnswer(false);
+              }}
+            >
+              确认进入下一题
+            </button>
+          </div>
+        ) : null}
       </section>
     </main>
   );

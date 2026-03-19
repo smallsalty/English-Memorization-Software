@@ -5,7 +5,6 @@ export type Round2PromptType = "sentence" | "phrase" | "weak-hint";
 export interface Round2Prompt {
   type: Round2PromptType;
   en: string;
-  zh?: string;
 }
 
 export function buildRound2Prompt(word: VocabularyWord): Round2Prompt {
@@ -14,7 +13,6 @@ export function buildRound2Prompt(word: VocabularyWord): Round2Prompt {
     return {
       type: "sentence",
       en: sentence.en,
-      zh: sentence.zh,
     };
   }
 
@@ -23,14 +21,12 @@ export function buildRound2Prompt(word: VocabularyWord): Round2Prompt {
     return {
       type: "phrase",
       en: phrase.en,
-      zh: phrase.zh,
     };
   }
 
   return {
     type: "weak-hint",
-    en: "无例句/词组，使用弱提示回忆",
-    zh: word.phonetic.us || word.phonetic.uk || word.phonetic.merged || "（无音标）",
+    en: `Phonetic hint: ${word.phonetic.us || word.phonetic.uk || word.phonetic.merged || "(none)"}`,
   };
 }
 

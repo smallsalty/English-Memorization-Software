@@ -39,7 +39,6 @@ export default function SpellingPage() {
   useEffect(() => {
     setInput("");
     setShowPhonetic(false);
-    setFeedback(undefined);
   }, [currentWord?.id]);
 
   const onSubmit = (event: FormEvent) => {
@@ -50,14 +49,14 @@ export default function SpellingPage() {
 
     if (result.isCorrect) {
       pronunciationService.speak(currentWord.word);
-      setFeedback({ ok: true, text: `正确：${currentWord.translations[0]?.text ?? ""}` });
+      setFeedback({ ok: true, text: `正确：${result.correctWord}（${result.translation}）` });
       setInput("");
       return;
     }
 
     setFeedback({
       ok: false,
-      text: `错误，正确答案：${result.correctWord}（${currentWord.translations[0]?.text ?? ""}）`,
+      text: `错误，正确答案：${result.correctWord}（${result.translation}）`,
     });
     setInput("");
   };

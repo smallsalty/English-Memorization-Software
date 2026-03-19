@@ -45,6 +45,7 @@ function mainTranslation(word: VocabularyWord): string {
 
 export interface ChoiceOption {
   wordId: string;
+  leadWord: string;
   text: string;
   correct: boolean;
 }
@@ -66,6 +67,7 @@ export function buildRound1Options(
   const picked: ChoiceOption[] = [
     {
       wordId: currentWord.id,
+      leadWord: currentWord.word,
       text: mainTranslation(currentWord),
       correct: true,
     },
@@ -78,6 +80,7 @@ export function buildRound1Options(
     }
     picked.push({
       wordId: candidate.item.id,
+      leadWord: candidate.item.word,
       text: translation,
       correct: false,
     });
@@ -94,6 +97,7 @@ export function buildRound1Options(
     if (!picked.find((item) => item.text === translation)) {
       picked.push({
         wordId: fallback.id,
+        leadWord: fallback.word,
         text: translation,
         correct: false,
       });

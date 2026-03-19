@@ -13,7 +13,7 @@ export function LearningProgress({ group }: LearningProgressProps) {
   return (
     <section className="card mb-4">
       <div className="flex items-center justify-between text-sm text-muted">
-        <span>20词大组进度：{done}/{total}</span>
+        <span>{total}词大组进度：{done}/{total}</span>
         <span>活动池：{group.activeWordIds.length}/5</span>
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">

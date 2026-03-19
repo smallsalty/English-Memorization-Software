@@ -20,7 +20,6 @@ export function WordReveal({ word }: WordRevealProps) {
       {word.sentences[0] ? (
         <div className="mt-2 text-slate-700">
           例句：{word.sentences[0].en}
-          {word.sentences[0].zh ? ` / ${word.sentences[0].zh}` : ""}
         </div>
       ) : null}
     </div>

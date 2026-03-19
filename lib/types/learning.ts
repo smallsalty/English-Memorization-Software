@@ -31,6 +31,7 @@ export interface LearningGroupState {
   progressMap: Record<string, WordProgress>;
   stepCounter: number;
   lastWordId?: string;
+  rotationCursor: number;
 }
 
 export interface SpellingState {
@@ -44,6 +45,7 @@ export interface SpellingState {
 export interface StudySessionSnapshot {
   selectedBookId?: string;
   sourceType?: "book" | "notebook";
+  studyBatchSize?: 5 | 10 | 20;
   phase: StudyPhase;
   currentGroup?: LearningGroupState;
   spelling?: SpellingState;

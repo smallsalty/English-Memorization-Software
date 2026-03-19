@@ -16,7 +16,9 @@ export default function HomePage() {
   const [busy, setBusy] = useState(false);
   const {
     selectedBookId,
+    studyBatchSize,
     selectBook,
+    setStudyBatchSize,
     loadBookWords,
     startBookLearning,
     hydrateFromStorage,
@@ -58,6 +60,22 @@ export default function HomePage() {
           selectedBookId={selectedBookId}
           onSelect={(bookId) => selectBook(bookId)}
         />
+      </section>
+
+      <section className="mt-4 card">
+        <h2 className="mb-3 text-lg font-semibold">2. 每轮学习单词个数</h2>
+        <div className="flex gap-2">
+          {[5, 10, 20].map((size) => (
+            <button
+              key={size}
+              type="button"
+              className={studyBatchSize === size ? "btn-primary" : "btn-secondary"}
+              onClick={() => setStudyBatchSize(size as 5 | 10 | 20)}
+            >
+              {size}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="mt-5 flex flex-wrap gap-3">
