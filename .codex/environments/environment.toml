@@ -12,3 +12,16 @@ command = '''
 npm install
 npm run dev
 '''
+
+[[actions]]
+name = "本地执行"
+icon = "tool"
+command = '''
+npm install
+npm run dev
+'''
+
+[[actions]]
+name = "npm run dev"
+icon = "tool"
+command = "npm run dev"
