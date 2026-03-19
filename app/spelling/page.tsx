@@ -39,6 +39,7 @@ export default function SpellingPage() {
   useEffect(() => {
     setInput("");
     setShowPhonetic(false);
+    setFeedback(undefined);
   }, [currentWord?.id]);
 
   const onSubmit = (event: FormEvent) => {

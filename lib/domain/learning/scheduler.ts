@@ -92,8 +92,6 @@ export function updateProgressAfterAnswer(
   if (!target) return group;
 
   const answeredIndex = group.activeWordIds.indexOf(wordId);
-  const baseCursor =
-    answeredIndex >= 0 ? answeredIndex + 1 : Math.min(group.rotationCursor + 1, group.activeWordIds.length);
 
   const updatedTarget = applyAnswerToRound(
     {
@@ -114,7 +112,9 @@ export function updateProgressAfterAnswer(
     },
   };
 
+  let removedFromActive = false;
   if (updatedTarget.mastered) {
+    removedFromActive = true;
     nextGroup = refillActivePool({
       ...nextGroup,
       activeWordIds: nextGroup.activeWordIds.filter((id) => id !== wordId),
@@ -123,7 +123,22 @@ export function updateProgressAfterAnswer(
   }
 
   const activeLen = nextGroup.activeWordIds.length;
-  nextGroup.rotationCursor = activeLen ? baseCursor % activeLen : 0;
+  if (!activeLen) {
+    nextGroup.rotationCursor = 0;
+    return nextGroup;
+  }
+
+  if (answeredIndex < 0) {
+    nextGroup.rotationCursor = nextGroup.rotationCursor % activeLen;
+    return nextGroup;
+  }
+
+  if (removedFromActive) {
+    // Keep relative order stable: after removing a word, continue from its position.
+    nextGroup.rotationCursor = answeredIndex % activeLen;
+  } else {
+    nextGroup.rotationCursor = (answeredIndex + 1) % activeLen;
+  }
 
   return nextGroup;
 }

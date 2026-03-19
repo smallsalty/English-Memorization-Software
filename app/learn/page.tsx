@@ -149,7 +149,11 @@ export default function LearnPage() {
                   }`}
                   onClick={() => revealAndSubmit(isCorrect, option)}
                 >
-                  <span className="mr-3 inline-block min-w-24 font-semibold text-slate-700">
+                  <span
+                    className={`mr-3 inline-block min-w-24 font-semibold text-slate-700 ${
+                      revealed ? "opacity-100" : "opacity-0"
+                    }`}
+                  >
                     [{option.leadWord}]
                   </span>
                   <span>{option.text}</span>

@@ -52,16 +52,19 @@ describe("learning scheduler", () => {
 
   it("removes only after round3 pass and appends refill at tail", () => {
     let group = createLearningGroup(createWordIds(8), 0, 8);
-    const first = group.activeWordIds[0];
-    group = updateProgressAfterAnswer(group, first, true); // r2
-    group = updateProgressAfterAnswer(group, first, true); // r3
+    const second = group.activeWordIds[1]; // w-2
+    group = updateProgressAfterAnswer(group, "w-1", false); // cursor to w-2
+    group = updateProgressAfterAnswer(group, second, true); // r2
+    group = updateProgressAfterAnswer(group, second, true); // r3
     const before = [...group.activeWordIds];
-    group = updateProgressAfterAnswer(group, first, true); // mastered and removed
+    group = updateProgressAfterAnswer(group, second, true); // mastered and removed
 
-    expect(group.progressMap[first].mastered).toBe(true);
-    expect(group.activeWordIds.includes(first)).toBe(false);
+    expect(group.progressMap[second].mastered).toBe(true);
+    expect(group.activeWordIds.includes(second)).toBe(false);
     expect(group.activeWordIds).toHaveLength(5);
     expect(group.activeWordIds[group.activeWordIds.length - 1]).toBe("w-6");
+    expect(group.activeWordIds.join("")).toBe("w-1w-3w-4w-5w-6");
+    expect(pickNextWordId(group)).toBe("w-3");
     expect(group.activeWordIds).not.toEqual(before);
   });
 });

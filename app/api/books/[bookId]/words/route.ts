@@ -27,9 +27,28 @@ export async function GET(_: Request, ctx: { params: Promise<{ bookId: string }>
     const words = await loadVocabularyByBook(bookId);
     return NextResponse.json({ words });
   } catch (error) {
+    const message = error instanceof Error ? error.message : "Load words failed";
+    if (message.startsWith("LOCAL_VOCAB_MISSING:")) {
+      return NextResponse.json(
+        {
+          code: "LOCAL_VOCAB_MISSING",
+          message: `本地词库缺失：${bookId}`,
+        },
+        { status: 500 },
+      );
+    }
+    if (message.startsWith("LOCAL_VOCAB_CORRUPT:")) {
+      return NextResponse.json(
+        {
+          code: "LOCAL_VOCAB_CORRUPT",
+          message: `本地词库文件损坏：${bookId}`,
+        },
+        { status: 500 },
+      );
+    }
     return NextResponse.json(
       {
-        message: error instanceof Error ? error.message : "Load words failed",
+        message,
       },
       { status: 500 },
     );
